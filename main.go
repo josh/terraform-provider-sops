@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	version    string = "0.2.2"
+	version    string = "0.3.0"
 	sopsBinary string = "sops"
 )
 
