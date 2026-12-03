@@ -47,7 +47,7 @@ func (r *AgePrivateKeyResource) Schema(ctx context.Context, req resource.SchemaR
 }
 
 func (r *AgePrivateKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	privateKey, publicKey, err := generateAgeKeyPair()
+	keyPair, err := generateAgeKeyPair()
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Age Key Generation Failed",
@@ -57,8 +57,8 @@ func (r *AgePrivateKeyResource) Create(ctx context.Context, req resource.CreateR
 	}
 
 	data := AgePrivateKeyResourceModel{
-		PrivateKey: types.StringValue(privateKey),
-		PublicKey:  types.StringValue(publicKey),
+		PrivateKey: types.StringValue(keyPair.PrivateKey),
+		PublicKey:  types.StringValue(keyPair.PublicKey),
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -78,15 +78,15 @@ func (r *AgePrivateKeyResource) Delete(ctx context.Context, req resource.DeleteR
 }
 
 func (r *AgePrivateKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	identity, err := parseAgeIdentity(req.ID)
+	keyPair, err := parseAgeIdentity(req.ID)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Invalid Age Private Key",
-			fmt.Sprintf("The import ID must be an age private key in AGE-SECRET-KEY-1... format or age-keygen file content. %s", err),
+			fmt.Sprintf("The import ID must be an age private key in AGE-SECRET-KEY-1... or AGE-SECRET-KEY-PQ-1... format, or age-keygen file content. %s", err),
 		)
 		return
 	}
 
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("private_key"), identity.String())...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("public_key"), identity.Recipient().String())...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("private_key"), keyPair.PrivateKey)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("public_key"), keyPair.PublicKey)...)
 }

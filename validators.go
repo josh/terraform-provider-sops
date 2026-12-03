@@ -49,11 +49,11 @@ func (v dynamicObjectValidator) ValidateDynamic(ctx context.Context, req validat
 type ageIdentityValidator struct{}
 
 func (v ageIdentityValidator) Description(ctx context.Context) string {
-	return "value must be an age private key in AGE-SECRET-KEY-1... format"
+	return "value must be an age private key in AGE-SECRET-KEY-1... or AGE-SECRET-KEY-PQ-1... format"
 }
 
 func (v ageIdentityValidator) MarkdownDescription(ctx context.Context) string {
-	return "value must be an age private key in `AGE-SECRET-KEY-1...` format"
+	return "value must be an age private key in `AGE-SECRET-KEY-1...` or `AGE-SECRET-KEY-PQ-1...` format"
 }
 
 func (v ageIdentityValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {

@@ -38,7 +38,7 @@ func (r *AgePublicKeyResource) Schema(ctx context.Context, req resource.SchemaRe
 
 		Attributes: map[string]schema.Attribute{
 			"private_key_wo": schema.StringAttribute{
-				MarkdownDescription: "Age private key (identity) in `AGE-SECRET-KEY-1...` format. Write-only: never persisted in state or plan. Because Terraform cannot detect changes to write-only values, increment `private_key_wo_version` when supplying a different key.",
+				MarkdownDescription: "Age private key (identity) in `AGE-SECRET-KEY-1...` or post-quantum `AGE-SECRET-KEY-PQ-1...` format. Write-only: never persisted in state or plan. Because Terraform cannot detect changes to write-only values, increment `private_key_wo_version` when supplying a different key.",
 				Required:            true,
 				WriteOnly:           true,
 				Sensitive:           true,
@@ -61,7 +61,7 @@ func (r *AgePublicKeyResource) Schema(ctx context.Context, req resource.SchemaRe
 				},
 			},
 			"public_key": schema.StringAttribute{
-				MarkdownDescription: "Derived age public key (recipient) in `age1...` format.",
+				MarkdownDescription: "Derived age public key (recipient) in `age1...` format, or `age1pq1...` for a post-quantum private key.",
 				Computed:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),

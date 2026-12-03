@@ -45,7 +45,7 @@ func (r *AgePrivateKeyEphemeralResource) Schema(_ context.Context, _ ephemeral.S
 }
 
 func (r *AgePrivateKeyEphemeralResource) Open(ctx context.Context, req ephemeral.OpenRequest, resp *ephemeral.OpenResponse) {
-	privateKey, publicKey, err := generateAgeKeyPair()
+	keyPair, err := generateAgeKeyPair()
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Age Key Generation Failed",
@@ -55,8 +55,8 @@ func (r *AgePrivateKeyEphemeralResource) Open(ctx context.Context, req ephemeral
 	}
 
 	data := AgePrivateKeyEphemeralResourceModel{
-		PrivateKey: types.StringValue(privateKey),
-		PublicKey:  types.StringValue(publicKey),
+		PrivateKey: types.StringValue(keyPair.PrivateKey),
+		PublicKey:  types.StringValue(keyPair.PublicKey),
 	}
 
 	resp.Diagnostics.Append(resp.Result.Set(ctx, &data)...)

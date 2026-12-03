@@ -34,7 +34,7 @@ func (d *AgePublicKeyDataSource) Schema(ctx context.Context, req datasource.Sche
 
 		Attributes: map[string]schema.Attribute{
 			"private_key": schema.StringAttribute{
-				MarkdownDescription: "Age private key (identity) in `AGE-SECRET-KEY-1...` format.",
+				MarkdownDescription: "Age private key (identity) in `AGE-SECRET-KEY-1...` or post-quantum `AGE-SECRET-KEY-PQ-1...` format.",
 				Required:            true,
 				Sensitive:           true,
 				Validators: []validator.String{
@@ -42,7 +42,7 @@ func (d *AgePublicKeyDataSource) Schema(ctx context.Context, req datasource.Sche
 				},
 			},
 			"public_key": schema.StringAttribute{
-				MarkdownDescription: "Derived age public key (recipient) in `age1...` format.",
+				MarkdownDescription: "Derived age public key (recipient) in `age1...` format, or `age1pq1...` for a post-quantum private key.",
 				Computed:            true,
 			},
 		},
