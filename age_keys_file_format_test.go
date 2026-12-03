@@ -63,6 +63,9 @@ func TestAccAgePrivateKeyResource_ImportKeygenFileContent(t *testing.T) {
 					if got := states[0].Attributes["public_key"]; got != testAgePublicKey {
 						return fmt.Errorf("imported public_key = %q, want %q", got, testAgePublicKey)
 					}
+					if got := states[0].Attributes["post_quantum"]; got != "false" {
+						return fmt.Errorf("imported post_quantum = %q, want %q", got, "false")
+					}
 					return nil
 				},
 			},

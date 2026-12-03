@@ -14,8 +14,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-var agePrivateKeyRegex = regexp.MustCompile(`^AGE-SECRET-KEY-1[0-9A-Z]+$`)
-var agePublicKeyRegex = regexp.MustCompile(`^age1[0-9a-z]+$`)
+// Generated keys are post-quantum unless post_quantum = false.
+var agePrivateKeyRegex = regexp.MustCompile(`^AGE-SECRET-KEY-PQ-1[0-9A-Z]+$`)
+var agePublicKeyRegex = regexp.MustCompile(`^age1pq1[0-9a-z]+$`)
+
+var ageClassicPrivateKeyRegex = regexp.MustCompile(`^AGE-SECRET-KEY-1[0-9A-Z]{58}$`)
+var ageClassicPublicKeyRegex = regexp.MustCompile(`^age1[0-9a-z]{58}$`)
 
 func TestAccAgePrivateKeyResource_Basic(t *testing.T) {
 	resource.Test(t, resource.TestCase{
@@ -34,6 +38,11 @@ func TestAccAgePrivateKeyResource_Basic(t *testing.T) {
 						"sops_age_private_key.test",
 						tfjsonpath.New("public_key"),
 						knownvalue.StringRegexp(agePublicKeyRegex),
+					),
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("post_quantum"),
+						knownvalue.Bool(true),
 					),
 					statecheck.ExpectSensitiveValue(
 						"sops_age_private_key.test",
@@ -94,6 +103,9 @@ func TestAccAgePrivateKeyResource_Import(t *testing.T) {
 					}
 					if got := states[0].Attributes["public_key"]; got != testAgePublicKey {
 						return fmt.Errorf("imported public_key = %q, want %q", got, testAgePublicKey)
+					}
+					if got := states[0].Attributes["post_quantum"]; got != "false" {
+						return fmt.Errorf("imported post_quantum = %q, want %q", got, "false")
 					}
 					return nil
 				},

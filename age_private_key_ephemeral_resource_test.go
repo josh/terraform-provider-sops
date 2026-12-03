@@ -78,14 +78,20 @@ ephemeral "sops_age_private_key" "test" {}
 
 provider "echo" {
   data = {
-    private_key = ephemeral.sops_age_private_key.test.private_key
-    public_key  = ephemeral.sops_age_private_key.test.public_key
+    private_key  = ephemeral.sops_age_private_key.test.private_key
+    public_key   = ephemeral.sops_age_private_key.test.public_key
+    post_quantum = ephemeral.sops_age_private_key.test.post_quantum
   }
 }
 
 resource "echo" "test" {}
 `,
 				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						"echo.test",
+						tfjsonpath.New("data").AtMapKey("post_quantum"),
+						knownvalue.Bool(true),
+					),
 					statecheck.ExpectKnownValue(
 						"echo.test",
 						tfjsonpath.New("data").AtMapKey("private_key"),

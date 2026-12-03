@@ -8,8 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/hashicorp/terraform-plugin-testing/compare"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
@@ -462,6 +466,9 @@ func TestAccAgePrivateKeyResource_ImportPostQuantumKey(t *testing.T) {
 							if got := states[0].Attributes["public_key"]; got != testAgePQPublicKey {
 								return fmt.Errorf("imported public_key = %q, want the post-quantum test recipient", got)
 							}
+							if got := states[0].Attributes["post_quantum"]; got != "true" {
+								return fmt.Errorf("imported post_quantum = %q, want %q", got, "true")
+							}
 							return nil
 						},
 					},
@@ -469,4 +476,287 @@ func TestAccAgePrivateKeyResource_ImportPostQuantumKey(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestAccAgePrivateKeyResource_Classic(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: `
+resource "sops_age_private_key" "test" {
+  post_quantum = false
+}
+
+resource "sops_encrypt" "test" {
+  input = {
+    secret = "classic-round-trip"
+  }
+  age_recipients = [sops_age_private_key.test.public_key]
+}
+`,
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("private_key"),
+						knownvalue.StringRegexp(ageClassicPrivateKeyRegex),
+					),
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("public_key"),
+						knownvalue.StringRegexp(ageClassicPublicKeyRegex),
+					),
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("post_quantum"),
+						knownvalue.Bool(false),
+					),
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccCheckAgeKeyPairMatches("sops_age_private_key.test"),
+					testAccCheckAgeKeyDecrypts("sops_age_private_key.test", "sops_encrypt.test", `"secret": "classic-round-trip"`),
+				),
+			},
+		},
+	})
+}
+
+// Dropping post_quantum from the configuration must keep the existing key;
+// only an explicit change of type regenerates it.
+func TestAccAgePrivateKeyResource_PostQuantumChange(t *testing.T) {
+	keyUnchanged := statecheck.CompareValue(compare.ValuesSame())
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: `
+resource "sops_age_private_key" "test" {
+  post_quantum = false
+}
+`,
+				ConfigStateChecks: []statecheck.StateCheck{
+					keyUnchanged.AddStateValue("sops_age_private_key.test", tfjsonpath.New("public_key")),
+				},
+			},
+			{
+				Config: `resource "sops_age_private_key" "test" {}`,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectEmptyPlan(),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					keyUnchanged.AddStateValue("sops_age_private_key.test", tfjsonpath.New("public_key")),
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("post_quantum"),
+						knownvalue.Bool(false),
+					),
+				},
+			},
+			{
+				Config: `
+resource "sops_age_private_key" "test" {
+  post_quantum = true
+}
+`,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("sops_age_private_key.test", plancheck.ResourceActionReplace),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("public_key"),
+						knownvalue.StringRegexp(agePublicKeyRegex),
+					),
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("private_key"),
+						knownvalue.StringRegexp(agePrivateKeyRegex),
+					),
+				},
+			},
+		},
+	})
+}
+
+// A classic key adopted into state must survive a configuration that does not
+// mention post_quantum, even though new keys default to post-quantum.
+func TestAccAgePrivateKeyResource_ImportedClassicKeyIsKept(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
+			tfversion.SkipBelow(tfversion.Version1_5_0),
+		},
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`
+import {
+  to = sops_age_private_key.test
+  id = %q
+}
+
+resource "sops_age_private_key" "test" {}
+`, testAgeSecretKey),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("private_key"),
+						knownvalue.StringExact(testAgeSecretKey),
+					),
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("post_quantum"),
+						knownvalue.Bool(false),
+					),
+				},
+			},
+			{
+				Config: `resource "sops_age_private_key" "test" {}`,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectEmptyPlan(),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						"sops_age_private_key.test",
+						tfjsonpath.New("public_key"),
+						knownvalue.StringExact(testAgePublicKey),
+					),
+				},
+			},
+		},
+	})
+}
+
+// State written before post_quantum existed has no such attribute. The
+// upgrade must fill it in from the stored key rather than leave it to the
+// post-quantum default, which would plan to replace every existing key.
+func TestAgePrivateKeyResource_UpgradeStateV0(t *testing.T) {
+	stateType := tftypes.Object{
+		AttributeTypes: map[string]tftypes.Type{
+			"post_quantum": tftypes.Bool,
+			"private_key":  tftypes.String,
+			"public_key":   tftypes.String,
+		},
+	}
+
+	tests := []struct {
+		name            string
+		privateKey      string
+		publicKey       string
+		wantPostQuantum bool
+	}{
+		{name: "classic key", privateKey: testAgeSecretKey, publicKey: testAgePublicKey, wantPostQuantum: false},
+		{name: "post-quantum key", privateKey: testAgePQSecretKey, publicKey: testAgePQPublicKey, wantPostQuantum: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, err := testAccProtoV6ProviderFactories["sops"]()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			resp, err := server.UpgradeResourceState(t.Context(), &tfprotov6.UpgradeResourceStateRequest{
+				TypeName: "sops_age_private_key",
+				Version:  0,
+				RawState: &tfprotov6.RawState{
+					JSON: []byte(fmt.Sprintf(`{"private_key":%q,"public_key":%q}`, tt.privateKey, tt.publicKey)),
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, diag := range resp.Diagnostics {
+				t.Errorf("unexpected diagnostic: %s: %s", diag.Summary, diag.Detail)
+			}
+			if resp.UpgradedState == nil {
+				t.Fatal("no upgraded state returned")
+			}
+
+			upgraded, err := resp.UpgradedState.Unmarshal(stateType)
+			if err != nil {
+				t.Fatalf("upgraded state does not match the current schema: %s", err)
+			}
+
+			var attrs map[string]tftypes.Value
+			if err := upgraded.As(&attrs); err != nil {
+				t.Fatal(err)
+			}
+
+			var postQuantum bool
+			if err := attrs["post_quantum"].As(&postQuantum); err != nil {
+				t.Fatalf("post_quantum is not a known bool: %s", err)
+			}
+			if postQuantum != tt.wantPostQuantum {
+				t.Errorf("post_quantum = %t, want %t", postQuantum, tt.wantPostQuantum)
+			}
+
+			var privateKey, publicKey string
+			if err := attrs["private_key"].As(&privateKey); err != nil {
+				t.Fatal(err)
+			}
+			if err := attrs["public_key"].As(&publicKey); err != nil {
+				t.Fatal(err)
+			}
+			if privateKey != tt.privateKey || publicKey != tt.publicKey {
+				t.Error("the upgrade changed the stored key pair")
+			}
+		})
+	}
+}
+
+func TestAccAgePrivateKeyEphemeralResource_Classic(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
+			tfversion.SkipBelow(tfversion.Version1_10_0),
+		},
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactoriesWithEcho,
+		Steps: []resource.TestStep{
+			{
+				Config: `
+ephemeral "sops_age_private_key" "test" {
+  post_quantum = false
+}
+
+provider "echo" {
+  data = {
+    private_key  = ephemeral.sops_age_private_key.test.private_key
+    public_key   = ephemeral.sops_age_private_key.test.public_key
+    post_quantum = ephemeral.sops_age_private_key.test.post_quantum
+  }
+}
+
+resource "echo" "test" {}
+`,
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						"echo.test",
+						tfjsonpath.New("data").AtMapKey("private_key"),
+						knownvalue.StringRegexp(ageClassicPrivateKeyRegex),
+					),
+					statecheck.ExpectKnownValue(
+						"echo.test",
+						tfjsonpath.New("data").AtMapKey("public_key"),
+						knownvalue.StringRegexp(ageClassicPublicKeyRegex),
+					),
+					statecheck.ExpectKnownValue(
+						"echo.test",
+						tfjsonpath.New("data").AtMapKey("post_quantum"),
+						knownvalue.Bool(false),
+					),
+					echoedAgeKeyPairMatchCheck{resourceAddress: "echo.test"},
+				},
+			},
+		},
+	})
 }
