@@ -41,6 +41,9 @@ jobs:
           go mod download
 
       - run: |
+          go fix -diff ./...
+
+      - run: |
           go test -v
         timeout-minutes: 10
         env:
