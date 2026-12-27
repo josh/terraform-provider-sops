@@ -669,7 +669,7 @@ func TestAgePrivateKeyResource_UpgradeStateV0(t *testing.T) {
 				TypeName: "sops_age_private_key",
 				Version:  0,
 				RawState: &tfprotov6.RawState{
-					JSON: []byte(fmt.Sprintf(`{"private_key":%q,"public_key":%q}`, tt.privateKey, tt.publicKey)),
+					JSON: fmt.Appendf(nil, `{"private_key":%q,"public_key":%q}`, tt.privateKey, tt.publicKey),
 				},
 			})
 			if err != nil {
