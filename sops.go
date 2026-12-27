@@ -29,7 +29,7 @@ type SopsEncryptOptions struct {
 	EncryptedRegex    *string
 }
 
-func encryptWithSops(ctx context.Context, input map[string]interface{}, opts SopsEncryptOptions) ([]byte, error) {
+func encryptWithSops(ctx context.Context, input map[string]any, opts SopsEncryptOptions) ([]byte, error) {
 	if len(opts.AgeRecipients) == 0 {
 		return nil, fmt.Errorf("at least one age recipient must be provided")
 	}

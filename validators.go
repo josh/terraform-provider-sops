@@ -36,7 +36,7 @@ func (v dynamicObjectValidator) ValidateDynamic(ctx context.Context, req validat
 		return
 	}
 
-	if _, ok := inputValue.(map[string]interface{}); !ok {
+	if _, ok := inputValue.(map[string]any); !ok {
 		resp.Diagnostics.AddAttributeError(
 			req.Path,
 			"Invalid Input Type",

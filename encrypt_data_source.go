@@ -116,7 +116,7 @@ func (d *EncryptDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		return
 	}
 
-	inputMap := inputValue.(map[string]interface{})
+	inputMap := inputValue.(map[string]any)
 
 	outputType := "json"
 	if !data.OutputType.IsNull() && !data.OutputType.IsUnknown() {

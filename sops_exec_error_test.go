@@ -63,7 +63,7 @@ data "sops_decrypt" "test" {
 func encryptFixture(t *testing.T) string {
 	t.Helper()
 
-	encrypted, err := encryptWithSops(t.Context(), map[string]interface{}{"secret": "value"}, SopsEncryptOptions{
+	encrypted, err := encryptWithSops(t.Context(), map[string]any{"secret": "value"}, SopsEncryptOptions{
 		AgeRecipients: []string{testAgePublicKey},
 	})
 	if err != nil {

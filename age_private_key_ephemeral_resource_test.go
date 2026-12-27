@@ -29,7 +29,7 @@ func (c echoedAgeKeyPairMatchCheck) CheckState(ctx context.Context, req stateche
 			continue
 		}
 
-		data, ok := rc.AttributeValues["data"].(map[string]interface{})
+		data, ok := rc.AttributeValues["data"].(map[string]any)
 		if !ok {
 			resp.Error = fmt.Errorf("%s data attribute is not an object: %T", c.resourceAddress, rc.AttributeValues["data"])
 			return

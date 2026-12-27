@@ -7,12 +7,13 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func convertDynamicValueToGo(dyn types.Dynamic) (interface{}, error) {
+func convertDynamicValueToGo(dyn types.Dynamic) (any, error) {
 	underlyingVal := dyn.UnderlyingValue()
 
 	goVal, err := convertAttrValueToGo(underlyingVal)
@@ -45,7 +46,7 @@ func convertDynamicValueToBytes(dyn types.Dynamic) ([]byte, error) {
 	return marshalDynamicValue(dyn)
 }
 
-func convertAttrValueToGo(val attr.Value) (interface{}, error) {
+func convertAttrValueToGo(val attr.Value) (any, error) {
 	if val.IsNull() {
 		return nil, nil
 	}
@@ -71,7 +72,7 @@ func convertAttrValueToGo(val attr.Value) (interface{}, error) {
 	case types.Bool:
 		return v.ValueBool(), nil
 	case types.Object:
-		result := make(map[string]interface{})
+		result := make(map[string]any)
 		for key, attrVal := range v.Attributes() {
 			goVal, err := convertAttrValueToGo(attrVal)
 			if err != nil {
@@ -82,7 +83,7 @@ func convertAttrValueToGo(val attr.Value) (interface{}, error) {
 		return result, nil
 	case types.List:
 		elements := v.Elements()
-		result := make([]interface{}, len(elements))
+		result := make([]any, len(elements))
 		for i, elem := range elements {
 			goVal, err := convertAttrValueToGo(elem)
 			if err != nil {
@@ -93,7 +94,7 @@ func convertAttrValueToGo(val attr.Value) (interface{}, error) {
 		return result, nil
 	case types.Map:
 		elements := v.Elements()
-		result := make(map[string]interface{})
+		result := make(map[string]any)
 		for key, elem := range elements {
 			goVal, err := convertAttrValueToGo(elem)
 			if err != nil {
@@ -104,7 +105,7 @@ func convertAttrValueToGo(val attr.Value) (interface{}, error) {
 		return result, nil
 	case types.Tuple:
 		elements := v.Elements()
-		result := make([]interface{}, len(elements))
+		result := make([]any, len(elements))
 		for i, elem := range elements {
 			goVal, err := convertAttrValueToGo(elem)
 			if err != nil {
@@ -115,7 +116,7 @@ func convertAttrValueToGo(val attr.Value) (interface{}, error) {
 		return result, nil
 	case types.Set:
 		elements := v.Elements()
-		result := make([]interface{}, len(elements))
+		result := make([]any, len(elements))
 		for i, elem := range elements {
 			goVal, err := convertAttrValueToGo(elem)
 			if err != nil {
@@ -133,7 +134,7 @@ func unmarshalToDynamicValue(jsonBytes []byte) (types.Dynamic, error) {
 	decoder := json.NewDecoder(bytes.NewReader(jsonBytes))
 	decoder.UseNumber()
 
-	var raw interface{}
+	var raw any
 	if err := decoder.Decode(&raw); err != nil {
 		return types.DynamicNull(), fmt.Errorf("failed to unmarshal JSON: %w", err)
 	}
@@ -146,7 +147,7 @@ func unmarshalToDynamicValue(jsonBytes []byte) (types.Dynamic, error) {
 	return types.DynamicValue(attrVal), nil
 }
 
-func convertGoValueToAttr(val interface{}) (attr.Value, error) {
+func convertGoValueToAttr(val any) (attr.Value, error) {
 	if val == nil {
 		return types.StringNull(), nil
 	}
@@ -165,7 +166,7 @@ func convertGoValueToAttr(val interface{}) (attr.Value, error) {
 		return types.NumberValue(big.NewFloat(v)), nil
 	case bool:
 		return types.BoolValue(v), nil
-	case map[string]interface{}:
+	case map[string]any:
 		attrs := make(map[string]attr.Value)
 		attrTypes := make(map[string]attr.Type)
 		for key, value := range v {
@@ -181,7 +182,7 @@ func convertGoValueToAttr(val interface{}) (attr.Value, error) {
 			return nil, fmt.Errorf("failed to create object value: %s", diags.Errors()[0].Detail())
 		}
 		return objVal, nil
-	case []interface{}:
+	case []any:
 		if len(v) == 0 {
 			return types.ListValueMust(types.StringType, []attr.Value{}), nil
 		}
@@ -253,10 +254,8 @@ func containsUnknownInAttr(val attr.Value) bool {
 			}
 		}
 	case types.List:
-		for _, elem := range v.Elements() {
-			if containsUnknownInAttr(elem) {
-				return true
-			}
+		if slices.ContainsFunc(v.Elements(), containsUnknownInAttr) {
+			return true
 		}
 	case types.Map:
 		for _, elem := range v.Elements() {
@@ -265,16 +264,12 @@ func containsUnknownInAttr(val attr.Value) bool {
 			}
 		}
 	case types.Tuple:
-		for _, elem := range v.Elements() {
-			if containsUnknownInAttr(elem) {
-				return true
-			}
+		if slices.ContainsFunc(v.Elements(), containsUnknownInAttr) {
+			return true
 		}
 	case types.Set:
-		for _, elem := range v.Elements() {
-			if containsUnknownInAttr(elem) {
-				return true
-			}
+		if slices.ContainsFunc(v.Elements(), containsUnknownInAttr) {
+			return true
 		}
 	}
 

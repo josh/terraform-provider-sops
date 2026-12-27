@@ -209,7 +209,7 @@ data "sops_decrypt" "test" {
 func TestAccEncrypt_MixedClassicAndPostQuantumRecipients(t *testing.T) {
 	isolateAmbientAgeKeys(t)
 
-	encrypted, err := encryptWithSops(t.Context(), map[string]interface{}{"secret": "mixed-value"}, SopsEncryptOptions{
+	encrypted, err := encryptWithSops(t.Context(), map[string]any{"secret": "mixed-value"}, SopsEncryptOptions{
 		AgeRecipients: []string{testAgePublicKey, testAgePQPublicKey},
 	})
 	if err != nil {
@@ -253,7 +253,7 @@ func TestAccDecrypt_KeyFileWithClassicAndPostQuantumIdentities(t *testing.T) {
 		"classic":      testAgePublicKey,
 		"post-quantum": testAgePQPublicKey,
 	} {
-		encrypted, err := encryptWithSops(t.Context(), map[string]interface{}{"secret": name + "-value"}, SopsEncryptOptions{
+		encrypted, err := encryptWithSops(t.Context(), map[string]any{"secret": name + "-value"}, SopsEncryptOptions{
 			AgeRecipients: []string{recipient},
 		})
 		if err != nil {

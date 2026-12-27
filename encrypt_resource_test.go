@@ -76,22 +76,22 @@ func testAccCheckEncryptedOutputUsesCorrectAge(resourceName string, expectedAge 
 			return fmt.Errorf("No output attribute found")
 		}
 
-		var sopsOutput map[string]interface{}
+		var sopsOutput map[string]any
 		if err := json.Unmarshal([]byte(output), &sopsOutput); err != nil {
 			return fmt.Errorf("Failed to parse output JSON: %w", err)
 		}
 
-		sopsMetadata, ok := sopsOutput["sops"].(map[string]interface{})
+		sopsMetadata, ok := sopsOutput["sops"].(map[string]any)
 		if !ok {
 			return fmt.Errorf("Output missing sops metadata")
 		}
 
-		ageList, ok := sopsMetadata["age"].([]interface{})
+		ageList, ok := sopsMetadata["age"].([]any)
 		if !ok || len(ageList) == 0 {
 			return fmt.Errorf("Output missing age recipients")
 		}
 
-		firstAge := ageList[0].(map[string]interface{})
+		firstAge := ageList[0].(map[string]any)
 		recipient := firstAge["recipient"].(string)
 
 		if recipient != expectedAge {
@@ -114,7 +114,7 @@ func testAccCheckFieldIsEncrypted(resourceName string, fieldName string) resourc
 			return fmt.Errorf("No output attribute found")
 		}
 
-		var sopsOutput map[string]interface{}
+		var sopsOutput map[string]any
 		if err := json.Unmarshal([]byte(output), &sopsOutput); err != nil {
 			return fmt.Errorf("Failed to parse output JSON: %w", err)
 		}

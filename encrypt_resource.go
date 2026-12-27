@@ -195,7 +195,7 @@ func (r *EncryptResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	inputMap := inputValue.(map[string]interface{})
+	inputMap := inputValue.(map[string]any)
 
 	var ageRecipients []string
 	resp.Diagnostics.Append(data.Age.ElementsAs(ctx, &ageRecipients, false)...)

@@ -56,7 +56,7 @@ func isPostQuantumAgeIdentity(privateKey string) bool {
 func parseAgeIdentity(privateKey string) (ageKeyPair, error) {
 	var keyPair *ageKeyPair
 
-	for _, line := range strings.Split(privateKey, "\n") {
+	for line := range strings.SplitSeq(privateKey, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
